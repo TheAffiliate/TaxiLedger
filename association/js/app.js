@@ -118,6 +118,7 @@ import {
   }
 
   var connected = !LIVE;
+  var walletBusy = false;
   var filter = { type: 'All', status: 'All', member: 'All', q: '' };
   var panelOpen = null; // 'reverse' | 'correct'
 
@@ -418,9 +419,17 @@ import {
   }
   function renderWallet() {
     var b = document.getElementById('wallet-btn');
+    if (!b) return;
     var on = LIVE ? ledgerService.isConnected() : connected;
     var addr = LIVE ? ledgerService.walletAddress : (on ? ADMIN : null);
     b.className = 'btn wallet-btn ' + (on ? 'on' : 'btn-gold');
+    if (walletBusy) {
+      b.innerHTML = 'Connecting…';
+      b.disabled = true;
+      b.title = 'Approve the connection in your wallet';
+      return;
+    }
+    b.disabled = false;
     b.innerHTML = on && addr ? '<span class="dot"></span><span class="wallet-label">' + shortAddr(addr) + '</span>' : 'Connect Wallet';
     b.title = on ? 'Disconnect wallet' : 'Connect admin wallet';
   }
@@ -444,20 +453,34 @@ import {
     if (t.id === 'close-btn' || t.id === 'backdrop') return closeNav();
     if (t.id === 'wallet-btn' || t.dataset.act === 'toggle-wallet') {
       if (LIVE) {
-        if (ledgerService.isConnected()) { ledgerService.disconnectWallet(); }
-        else {
-          ledgerService.connectWallet().then(function () {
-            return ledgerService.refreshFromChain({ deepScan: false }).catch(function (err) {
-              toast('err', 'Could not refresh ledger', (err && err.message) || String(err));
-            });
-          }).then(function () {
-            syncFromService();
-            renderWallet();
-            route();
-          }).catch(function (e) { toast('err', 'Wallet', (e && e.message) || String(e)); });
+        if (ledgerService.isConnected()) {
+          ledgerService.disconnectWallet();
+          renderWallet();
+          route();
           return;
         }
-      } else connected = !connected;
+        if (walletBusy) return;
+        walletBusy = true;
+        renderWallet();
+        ledgerService.connectWallet().then(function (addr) {
+          toast('ok', 'Wallet connected', 'Signing with ' + shortAddr(addr));
+          renderWallet();
+          route();
+          return ledgerService.refreshFromChain({ deepScan: false }).then(function () {
+            syncFromService();
+            route();
+          }).catch(function () {
+            toast('err', 'Ledger read failed', 'Wallet is connected. Use Reload ledger or Scan chain for members.');
+          });
+        }).catch(function (e) {
+          toast('err', 'Wallet', (e && (e.shortMessage || e.message)) || String(e));
+        }).finally(function () {
+          walletBusy = false;
+          renderWallet();
+        });
+        return;
+      }
+      connected = !connected;
       renderWallet();
       if (/contract-info/.test(location.hash)) route();
       return;
@@ -628,9 +651,9 @@ import {
     ledgerService.init().then(function () {
       syncFromService();
       boot();
-    }).catch(function (e) {
-      toast('err', 'Could not load ledger', (e && e.message) || String(e));
+    }).catch(function () {
       boot();
+      toast('err', 'Ledger read failed', 'Public RPC may be slow. Connect wallet to sign, or try Reload ledger.');
     });
   } else {
     boot();

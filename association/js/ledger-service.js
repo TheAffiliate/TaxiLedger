@@ -54,8 +54,13 @@ export class LedgerService {
   }
 
   async connectWallet() {
-    if (!window.ethereum) throw new Error('Install MetaMask or Core Wallet.');
+    if (typeof window === 'undefined' || !window.ethereum) {
+      throw new Error('No browser wallet found. Open this site in a normal browser tab with MetaMask or Core Wallet enabled.');
+    }
     const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    if (!accounts?.length) {
+      throw new Error('Wallet connection was not authorized.');
+    }
     const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
     const chainId = parseInt(chainHex, 16);
     if (chainId !== FUJI_CHAIN.chainId) {

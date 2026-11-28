@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           cp -r portal html js css association _site/
-          cp .nojekyll index.html 404.html _site/
+          cp .nojekyll index.html 404.html favicon.svg _site/
           test -f _site/index.html
 
       - name: Upload Pages artifact
