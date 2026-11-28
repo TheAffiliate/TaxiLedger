@@ -15,7 +15,7 @@ import {
   loadRecentAssociationContributions,
 } from './chain-read.js';
 import { lookupMemberCode, mapContributionRow } from './encoding.js';
-import { getWalletState, hasInjectedWallet } from './wallet.js';
+import { getEthereumProvider, getWalletState, hasInjectedWallet } from './wallet.js';
 
 export { isLiveContractConfigured };
 
@@ -74,7 +74,7 @@ function hydrateDemoContributions() {
 
 export async function fetchDriverProfile() {
   const walletState = getWalletState();
-  if (!walletState.connectedAddress) {
+  if (!walletState.connectedAddress || walletState.mode === 'disconnected') {
     return { connected: false, driver: null, source: 'none', wallet: null };
   }
 
@@ -311,7 +311,7 @@ export async function acknowledgeContributionRecord(id) {
   }
 
   if (isLiveContractConfigured() && walletState.mode === 'injected' && hasInjectedWallet()) {
-    const provider = new BrowserProvider(window.ethereum);
+    const provider = new BrowserProvider(getEthereumProvider());
     const signer = await provider.getSigner();
     const contract = new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, signer);
     const tx = await contract.acknowledgeContribution(Number(id));

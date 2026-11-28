@@ -141,11 +141,13 @@ function updateTopbarWalletButton() {
   if (!btn) return;
   const state = getWalletState();
 
-  if (!state.connectedAddress) {
+  if (!state.connectedAddress || state.mode === 'disconnected') {
     btn.textContent = 'Connect Wallet';
+    btn.classList.add('btn-gold');
     return;
   }
 
+  btn.classList.add('btn-gold');
   if (state.mode === 'demo' && state.selectedDemoCode) {
     btn.textContent = `${state.selectedDemoCode} · ${shortenAddress(state.connectedAddress)}`;
   } else {
@@ -205,7 +207,7 @@ function ensureWalletModal() {
 
         <div>
           <div class="detail-label" style="margin-bottom: 8px;">Avalanche Fuji Wallet (MetaMask / Core)</div>
-          <button type="button" class="wallet-option-btn" id="connect-injected-btn">
+          <button type="button" class="wallet-option-btn" id="connect-injected-btn" ${hasInjectedWallet() ? '' : 'disabled'}>
             <span>
               <span class="wallet-option-title">${hasInjectedWallet() ? 'Connect Browser Wallet' : 'Browser Wallet Not Detected'}</span>
               <span class="wallet-option-desc">Connect MetaMask or Core Wallet on Fuji C-Chain (43113)</span>
@@ -238,14 +240,27 @@ function ensureWalletModal() {
   document.getElementById('wallet-modal-close').addEventListener('click', closeWalletModal);
 
   document.getElementById('connect-injected-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('connect-injected-btn');
     const errEl = document.getElementById('wallet-modal-error');
     errEl.hidden = true;
+    if (!hasInjectedWallet()) {
+      errEl.textContent = 'Install MetaMask or Core Wallet, then reload this page.';
+      errEl.hidden = false;
+      return;
+    }
+    btn.disabled = true;
+    const prevLabel = btn.querySelector('.wallet-option-title')?.textContent;
     try {
       await connectInjectedWallet();
       closeWalletModal();
     } catch (err) {
       errEl.textContent = err?.message || 'Unable to connect browser wallet.';
       errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      if (prevLabel && btn.querySelector('.wallet-option-title')) {
+        btn.querySelector('.wallet-option-title').textContent = prevLabel;
+      }
     }
   });
 

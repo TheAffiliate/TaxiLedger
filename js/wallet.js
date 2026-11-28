@@ -5,7 +5,7 @@ import { FUJI_CHAIN, DEMO_DRIVERS } from './config.js';
 const STORAGE_KEY = 'taxiledger_driver_session_v1';
 
 const defaultState = {
-  mode: 'demo', // 'demo' | 'injected'
+  mode: 'demo', // 'demo' | 'injected' | 'disconnected'
   connectedAddress: DEMO_DRIVERS[0].wallet,
   selectedDemoCode: DEMO_DRIVERS[0].code,
   chainId: FUJI_CHAIN.chainId,
@@ -13,6 +13,19 @@ const defaultState = {
 };
 
 let listenersAttached = false;
+
+export function getEthereumProvider() {
+  if (typeof window === 'undefined' || !window.ethereum) return null;
+  const eth = window.ethereum;
+  if (Array.isArray(eth.providers) && eth.providers.length > 0) {
+    return (
+      eth.providers.find((p) => p.isMetaMask) ||
+      eth.providers.find((p) => p.isAvalanche || p.isCoreWallet) ||
+      eth.providers[0]
+    );
+  }
+  return eth;
+}
 
 export function getWalletState() {
   try {
@@ -46,56 +59,29 @@ export function isOnFujiNetwork(state = getWalletState()) {
 }
 
 export function hasInjectedWallet() {
-  return typeof window !== 'undefined' && typeof window.ethereum !== 'undefined';
+  return Boolean(getEthereumProvider());
 }
 
-export function detectWalletLabel() {
-  if (!hasInjectedWallet()) return 'Browser Wallet';
-  if (window.ethereum.isAvalanche || window.ethereum.isCoreWallet) return 'Core Wallet';
-  if (window.ethereum.isMetaMask) return 'MetaMask';
+export function detectWalletLabel(provider = getEthereumProvider()) {
+  if (!provider) return 'Browser Wallet';
+  if (provider.isAvalanche || provider.isCoreWallet) return 'Core Wallet';
+  if (provider.isMetaMask) return 'MetaMask';
   return 'Web3 Wallet';
 }
 
-export async function connectInjectedWallet() {
-  if (!hasInjectedWallet()) {
-    throw new Error('No browser wallet detected. Install MetaMask or Core Wallet, or use a Demo Driver Wallet below.');
-  }
-
-  const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-  if (!accounts || accounts.length === 0) {
-    throw new Error('No wallet account was authorized.');
-  }
-
-  const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
-  const chainId = parseInt(chainHex, 16);
-
-  const nextState = {
-    mode: 'injected',
-    connectedAddress: accounts[0],
-    selectedDemoCode: null,
-    chainId,
-    providerLabel: detectWalletLabel(),
-  };
-
-  attachInjectedListeners();
-  saveWalletState(nextState);
-  return nextState;
-}
-
-export async function switchToFujiNetwork() {
-  if (!hasInjectedWallet()) {
+export async function switchToFujiNetwork(provider = getEthereumProvider()) {
+  if (!provider) {
     throw new Error('Browser wallet not available to switch networks.');
   }
 
   try {
-    await window.ethereum.request({
+    await provider.request({
       method: 'wallet_switchEthereumChain',
       params: [{ chainId: FUJI_CHAIN.chainIdHex }],
     });
   } catch (err) {
-    // 4902 = Chain not yet added to wallet
     if (err && err.code === 4902) {
-      await window.ethereum.request({
+      await provider.request({
         method: 'wallet_addEthereumChain',
         params: [
           {
@@ -112,12 +98,59 @@ export async function switchToFujiNetwork() {
     }
   }
 
-  const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+  const chainHex = await provider.request({ method: 'eth_chainId' });
   const current = getWalletState();
-  saveWalletState({
-    ...current,
-    chainId: parseInt(chainHex, 16),
-  });
+  if (current.mode === 'injected') {
+    saveWalletState({
+      ...current,
+      chainId: parseInt(chainHex, 16),
+    });
+  }
+}
+
+export async function connectInjectedWallet() {
+  const provider = getEthereumProvider();
+  if (!provider) {
+    throw new Error('No browser wallet detected. Install MetaMask or Core Wallet, or pick a Demo Driver Profile below.');
+  }
+
+  let accounts;
+  try {
+    accounts = await provider.request({ method: 'eth_requestAccounts' });
+  } catch (err) {
+    if (err?.code === 4001) {
+      throw new Error('Connection was rejected in the wallet.');
+    }
+    throw new Error(err?.message || 'Could not connect to the browser wallet.');
+  }
+
+  if (!accounts || accounts.length === 0) {
+    throw new Error('No wallet account was authorized.');
+  }
+
+  try {
+    await switchToFujiNetwork(provider);
+  } catch (err) {
+    throw new Error(
+      (err?.message || 'Could not switch to Avalanche Fuji.') +
+        ' Approve adding/switching to Fuji C-Chain (43113) in your wallet.'
+    );
+  }
+
+  const chainHex = await provider.request({ method: 'eth_chainId' });
+  const chainId = parseInt(chainHex, 16);
+
+  const nextState = {
+    mode: 'injected',
+    connectedAddress: accounts[0],
+    selectedDemoCode: null,
+    chainId,
+    providerLabel: detectWalletLabel(provider),
+  };
+
+  attachInjectedListeners(provider);
+  saveWalletState(nextState);
+  return nextState;
 }
 
 export function selectDemoDriver(driverCode) {
@@ -135,7 +168,7 @@ export function selectDemoDriver(driverCode) {
 
 export function disconnectWallet() {
   const nextState = {
-    mode: 'demo',
+    mode: 'disconnected',
     connectedAddress: null,
     selectedDemoCode: null,
     chainId: null,
@@ -145,13 +178,13 @@ export function disconnectWallet() {
   return nextState;
 }
 
-export function attachInjectedListeners() {
-  if (listenersAttached || !hasInjectedWallet() || typeof window.ethereum.on !== 'function') {
+export function attachInjectedListeners(provider = getEthereumProvider()) {
+  if (listenersAttached || !provider || typeof provider.on !== 'function') {
     return;
   }
   listenersAttached = true;
 
-  window.ethereum.on('accountsChanged', (accounts) => {
+  provider.on('accountsChanged', (accounts) => {
     const current = getWalletState();
     if (current.mode !== 'injected') return;
     if (!accounts || accounts.length === 0) {
@@ -164,36 +197,43 @@ export function attachInjectedListeners() {
     }
   });
 
-  window.ethereum.on('chainChanged', (chainHex) => {
+  provider.on('chainChanged', (chainHex) => {
     const current = getWalletState();
     if (current.mode !== 'injected') return;
     saveWalletState({
       ...current,
-      chainId: parseInt(chainHex, 16),
+      chainId: typeof chainHex === 'string' ? parseInt(chainHex, 16) : Number(chainHex),
     });
   });
 }
 
-// Re-sync live wallet address if an injected session was previously active
 export async function hydrateInjectedSession() {
   const current = getWalletState();
-  if (current.mode !== 'injected' || !hasInjectedWallet()) return current;
+  if (current.mode !== 'injected') return current;
 
-  attachInjectedListeners();
+  const provider = getEthereumProvider();
+  if (!provider) {
+    disconnectWallet();
+    return getWalletState();
+  }
+
+  attachInjectedListeners(provider);
   try {
-    const accounts = await window.ethereum.request({ method: 'eth_accounts' });
-    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+    const accounts = await provider.request({ method: 'eth_accounts' });
+    const chainHex = await provider.request({ method: 'eth_chainId' });
     if (accounts && accounts.length > 0) {
       const updated = {
         ...current,
         connectedAddress: accounts[0],
         chainId: parseInt(chainHex, 16),
+        providerLabel: detectWalletLabel(provider),
       };
       saveWalletState(updated);
       return updated;
     }
+    disconnectWallet();
+    return getWalletState();
   } catch {
-    // Keep existing state if silent check fails
+    return current;
   }
-  return current;
 }

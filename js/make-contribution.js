@@ -12,7 +12,13 @@ import {
 } from './contract.js';
 import { zarStringToCents, noteToHash } from './encoding.js';
 import { initShell, renderErrorPanel, renderLoadingSkeleton } from './app.js';
-import { getWalletState, hasInjectedWallet, isOnFujiNetwork, switchToFujiNetwork } from './wallet.js';
+import {
+  getEthereumProvider,
+  getWalletState,
+  hasInjectedWallet,
+  isOnFujiNetwork,
+  switchToFujiNetwork,
+} from './wallet.js';
 import { addPendingRequest, setRecordDraft } from './pending-requests.js';
 
 const DEMO_AVTX_PER_ZAR = 0.00001; // illustrative Fuji demo rate only
@@ -191,7 +197,7 @@ async function renderPage() {
         return;
       }
       try {
-        const provider = new BrowserProvider(window.ethereum);
+        const provider = new BrowserProvider(getEthereumProvider());
         const signer = await provider.getSigner();
         paymentTx = await sendAvaxToAssociation(signer, valueWei);
       } catch (err) {

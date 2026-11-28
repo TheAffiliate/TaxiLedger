@@ -12,7 +12,14 @@ import {
   shortenAddress,
 } from './contract.js';
 import { initShell, renderErrorPanel } from './app.js';
-import { connectInjectedWallet, getWalletState, hasInjectedWallet, isOnFujiNetwork, switchToFujiNetwork } from './wallet.js';
+import {
+  connectInjectedWallet,
+  getEthereumProvider,
+  getWalletState,
+  hasInjectedWallet,
+  isOnFujiNetwork,
+  switchToFujiNetwork,
+} from './wallet.js';
 
 function el(id) {
   return document.getElementById(id);
@@ -23,7 +30,7 @@ async function getSignerContract() {
   if (!isOnFujiNetwork()) {
     await switchToFujiNetwork();
   }
-  const provider = new BrowserProvider(window.ethereum);
+  const provider = new BrowserProvider(getEthereumProvider());
   const signer = await provider.getSigner();
   return new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, signer);
 }
