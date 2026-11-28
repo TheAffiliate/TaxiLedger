@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Association Admin · TaxiLedger</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/responsive.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "ethers": "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm"
+        }
+      }
+    </script>
+  </head>
+  <body data-page="admin">
+    <div class="app-shell">
+      <div class="main-column" style="max-width: 960px; margin: 0 auto; padding: 24px">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title">Association Admin</h1>
+            <p class="page-subtitle">Register members and record contributions on Avalanche Fuji.</p>
+          </div>
+          <a href="./index.html" class="btn btn-secondary">Driver portal</a>
+        </header>
+        <div id="admin-root"></div>
+      </div>
+    </div>
+    <script type="module" src="../js/admin.js"></script>
+  </body>
+</html>

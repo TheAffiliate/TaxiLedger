@@ -1,0 +1,224 @@
+/* TaxiLedger Driver Portal — Responsive Breakpoints (Desktop, Laptop, Tablet, Smartphone) */
+
+/* Laptops & Small Desktops */
+@media (max-width: 1200px) {
+  .page-content {
+    padding: 24px 20px;
+  }
+}
+
+/* Tablets */
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-subtiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-split {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Smartphones & Narrow Tablets */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform var(--transition-fast);
+    z-index: 50;
+  }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-backdrop.is-open {
+    display: block;
+    z-index: 45;
+  }
+
+  .menu-toggle-btn {
+    display: inline-flex;
+  }
+
+  .topbar {
+    padding: 0 14px;
+    height: 56px;
+  }
+
+  .topbar-mobile-brand {
+    display: inline-block;
+  }
+
+  .breadcrumb {
+    display: none;
+  }
+
+  .topbar-role-label {
+    display: none;
+  }
+
+  .mode-strip {
+    padding: 6px 12px;
+    font-size: 0.75rem;
+  }
+
+  .page-content {
+    padding: 18px 14px;
+    gap: 18px;
+  }
+
+  .page-footer {
+    padding: 16px 14px;
+  }
+
+  .hero-ledger-card {
+    padding: 18px 16px;
+  }
+
+  .hero-ledger-driver-meta {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .hero-subtiles {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-step {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .audit-step-action {
+    justify-content: flex-start;
+  }
+
+  .filter-toolbar {
+    padding: 14px 16px;
+  }
+
+  .segmented-group {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .search-input,
+  .select-input {
+    width: 100%;
+    min-width: 0;
+    font-size: 1rem;
+  }
+
+  .filter-controls-right {
+    width: 100%;
+  }
+
+  .filter-controls-right .btn {
+    width: 100%;
+  }
+
+  .lookup-form {
+    flex-direction: column;
+  }
+
+  .lookup-btn {
+    width: 100%;
+  }
+
+  .entry-card {
+    padding: 14px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .entry-card-right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Responsive Table -> Mobile Card Layout */
+  .ledger-table thead {
+    display: none;
+  }
+
+  .ledger-table,
+  .ledger-table tbody,
+  .ledger-table tr,
+  .ledger-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .ledger-table tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .ledger-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .ledger-table td {
+    padding: 5px 0;
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+
+  .ledger-table td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .ledger-table td.align-right {
+    text-align: right;
+  }
+
+  .profile-kv-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .profile-kv-val {
+    text-align: left;
+  }
+}
