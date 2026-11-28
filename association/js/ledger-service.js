@@ -1,6 +1,6 @@
 /* Association admin — on-chain ledger + demo fallback */
 
-import { BrowserProvider, Contract } from 'ethers';
+import { BrowserProvider, Contract, getAddress, ZeroAddress } from 'ethers';
 import {
   ASSOCIATION_CONFIG,
   CONTRIBUTION_TYPES,
@@ -16,6 +16,15 @@ import {
 } from '../../js/chain-read.js';
 import { lookupMemberCode, mapContributionRow, memberRefFromCode, noteToHash, zarStringToCents } from '../../js/encoding.js';
 import { loadCodeToRefCache, saveCodeToRefEntry } from '../../js/member-cache.js';
+import { explainWriteError } from '../../js/tx-errors.js';
+
+const WRITE_GAS = 450000n;
+
+function normalizeOptionalWallet(wallet) {
+  const w = String(wallet || '').trim();
+  if (!w) return ZeroAddress;
+  return getAddress(w);
+}
 
 export const TYPE_INDEX = Object.fromEntries(CONTRIBUTION_TYPES.map((t, i) => [t, i]));
 
@@ -185,58 +194,135 @@ export class LedgerService {
     this.ledger = [];
   }
 
-  async getSignerContract() {
-    if (!this.walletAddress) await this.connectWallet();
+  async ensureWriteReady() {
+    await this.connectWallet();
+    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+    const chainId = parseInt(chainHex, 16);
+    if (chainId !== FUJI_CHAIN.chainId) {
+      throw new Error('Switch MetaMask to Avalanche Fuji C-Chain (43113) before submitting.');
+    }
     const provider = new BrowserProvider(window.ethereum);
     const signer = await provider.getSigner();
-    return new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, signer);
+    const addr = await signer.getAddress();
+    this.walletAddress = addr;
+
+    const read = getReadOnlyContract();
+    let isAdmin = false;
+    try {
+      isAdmin = Boolean(await read.isAdmin(addr));
+    } catch {
+      isAdmin = addr.toLowerCase() === ASSOCIATION_CONFIG.adminAddress.toLowerCase();
+    }
+    if (!isAdmin) {
+      throw new Error(
+        `Wallet ${addr} is not the association admin. Use ${ASSOCIATION_CONFIG.adminAddress} in MetaMask on Fuji.`
+      );
+    }
+
+    const balance = await provider.getBalance(addr);
+    if (balance === 0n) {
+      throw new Error('Admin wallet has 0 AVAX on Fuji. Add test AVAX from https://faucet.avax.network/');
+    }
+
+    const contract = new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, signer);
+    return { contract, addr, provider };
+  }
+
+  async getSignerContract() {
+    const { contract } = await this.ensureWriteReady();
+    return contract;
   }
 
   async registerMemberOnChain(code, wallet) {
-    const contract = await this.getSignerContract();
+    const { contract } = await this.ensureWriteReady();
     const ref = memberRefFromCode(code);
-    const tx = await contract.registerMember(ref, wallet || '0x0000000000000000000000000000000000000000');
-    const receipt = await tx.wait();
+    const walletAddr = normalizeOptionalWallet(wallet);
+
+    const read = getReadOnlyContract();
+    const existing = parseMemberStruct(await read.members(ref));
+    if (existing.exists) {
+      throw new Error(`Member code ${code} is already registered on Fuji.`);
+    }
+
+    try {
+      await contract.registerMember.staticCall(ref, walletAddr);
+    } catch (err) {
+      throw new Error(
+        explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress })
+      );
+    }
+
+    let receipt;
+    try {
+      const tx = await contract.registerMember(ref, walletAddr, { gasLimit: WRITE_GAS });
+      receipt = await tx.wait();
+    } catch (err) {
+      throw new Error(
+        explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress })
+      );
+    }
+
     this.codeToRef[code] = ref;
     saveCodeToRefEntry(code, ref);
-    await this.refreshFromChain();
+    try {
+      await this.refreshFromChain({ deepScan: false });
+    } catch {
+      // tx succeeded; ledger reload can retry manually
+    }
     return receipt.hash;
   }
 
   async recordContributionOnChain(code, cents, typeName, note) {
-    const contract = await this.getSignerContract();
+    const { contract } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
     const typeIdx = TYPE_INDEX[typeName] ?? 0;
-    const tx = await contract.recordContribution(ref, BigInt(cents), typeIdx, noteToHash(note));
+    const noteHash = noteToHash(note);
+    await contract.recordContribution.staticCall(ref, BigInt(cents), typeIdx, noteHash);
+    const tx = await contract.recordContribution(ref, BigInt(cents), typeIdx, noteHash, { gasLimit: WRITE_GAS });
     const receipt = await tx.wait();
-    await this.refreshFromChain();
+    try {
+      await this.refreshFromChain({ deepScan: false });
+    } catch {}
     return receipt.hash;
   }
 
   async reverseOnChain(id, reasonCode, note) {
-    const contract = await this.getSignerContract();
-    const tx = await contract.reverseContribution(Number(id), Number(reasonCode), noteToHash(note));
+    const { contract } = await this.ensureWriteReady();
+    const noteHash = noteToHash(note);
+    await contract.reverseContribution.staticCall(Number(id), Number(reasonCode), noteHash);
+    const tx = await contract.reverseContribution(Number(id), Number(reasonCode), noteHash, { gasLimit: WRITE_GAS });
     const receipt = await tx.wait();
-    await this.refreshFromChain();
+    try {
+      await this.refreshFromChain({ deepScan: false });
+    } catch {}
     return receipt.hash;
   }
 
   async correctOnChain(code, cents, typeName, reversesId, note) {
-    const contract = await this.getSignerContract();
+    const { contract } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
     const typeIdx = TYPE_INDEX[typeName] ?? 0;
-    const tx = await contract.recordCorrection(ref, BigInt(cents), typeIdx, noteToHash(note), Number(reversesId));
+    const noteHash = noteToHash(note);
+    await contract.recordCorrection.staticCall(ref, BigInt(cents), typeIdx, noteHash, Number(reversesId));
+    const tx = await contract.recordCorrection(ref, BigInt(cents), typeIdx, noteHash, Number(reversesId), {
+      gasLimit: WRITE_GAS,
+    });
     const receipt = await tx.wait();
-    await this.refreshFromChain();
+    try {
+      await this.refreshFromChain({ deepScan: false });
+    } catch {}
     return receipt.hash;
   }
 
   async deactivateOnChain(code) {
-    const contract = await this.getSignerContract();
+    const { contract } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
-    const tx = await contract.deactivateMember(ref);
+    await contract.deactivateMember.staticCall(ref);
+    const tx = await contract.deactivateMember(ref, { gasLimit: WRITE_GAS });
     const receipt = await tx.wait();
-    await this.refreshFromChain();
+    try {
+      await this.refreshFromChain({ deepScan: false });
+    } catch {}
     return receipt.hash;
   }
 }

@@ -178,7 +178,7 @@ import {
       route();
     }).catch(function (e) {
       pending.remove();
-      toast('err', 'Transaction failed', (e && (e.shortMessage || e.message)) || String(e));
+      toast('err', 'Transaction failed', (e && e.message) || String(e));
     });
     return;
   }
