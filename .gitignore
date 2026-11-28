@@ -1,7 +1,7 @@
 cache/
 out/
-lib/
 broadcast/
+# lib/forge-std is a git submodule — do not ignore lib/ or IDEs miss forge-std/Test.sol
 .env
 .env.*
 !.env.example

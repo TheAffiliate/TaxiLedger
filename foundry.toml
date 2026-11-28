@@ -14,4 +14,5 @@ line_length = 100
 fuji = "${FUJI_RPC_URL}"
 
 [etherscan]
-fuji = { key = "${SNOWTRACE_API_KEY}", url = "https://api-testnet.snowtrace.io/api" }
+# Routescan Etherscan-compatible API (use rs_ key from routescan.io — old Snowtrace API URL rejects rs_ keys)
+fuji = { key = "${ROUTESCAN_API_KEY}", url = "https://api.routescan.io/v2/network/testnet/evm/43113/etherscan" }

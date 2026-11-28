@@ -11,10 +11,10 @@ contract Deploy is Script {
         string memory name = vm.envOr("ASSOCIATION_NAME", string("Gauteng Demo Taxi Association"));
         bytes32 nameHash = keccak256(bytes(name));
 
-        uint256 deployerPrivateKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
-        address admin = vm.envOr("ADMIN_ADDRESS", vm.addr(deployerPrivateKey));
-
-        vm.startBroadcast(deployerPrivateKey);
+        // Wallet: set DEPLOYER_PRIVATE_KEY in .env and use --private-key in deploy script / deploy-fuji.ps1.
+        // Avoid vm.envUint here — Foundry may fail to parse 64-char hex from .env as uint256.
+        vm.startBroadcast();
+        address admin = vm.envOr("ADMIN_ADDRESS", msg.sender);
         ledger = new TaxiLedger(nameHash, admin);
         vm.stopBroadcast();
 

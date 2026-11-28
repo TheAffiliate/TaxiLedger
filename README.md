@@ -25,9 +25,27 @@ Core logic lives in [`src/TaxiLedger.sol`](src/TaxiLedger.sol). Integration note
 ```powershell
 # After installing Foundry:
 cd "c:\Users\Goose\Desktop\OKX Hackathon"
-forge install foundry-rs/forge-std --no-commit
+git submodule update --init --recursive
 forge test
 ```
+
+If `forge-std/Test.sol` is missing after clone, either run the submodule command above or:
+
+```powershell
+forge install foundry-rs/forge-std
+```
+
+**IDE red squiggle on `import "forge-std/Test.sol"`:** Foundry is fine if `forge test` passes. Point the Solidity extension at Foundry (`foundry.toml` + `remappings.txt` in the repo root) and reload the window.
+
+## Fuji deployment (current)
+
+| Field | Value |
+|-------|--------|
+| Contract | `0x73C798659bc7E6a1742bD2caCAb70072651f4596` |
+| Admin | `0xeDCF68481377B5a416633A90716EFf014F27cD55` |
+| Explorer | [Snowtrace testnet](https://testnet.snowtrace.io/address/0x73C798659bc7E6a1742bD2caCAb70072651f4596) |
+
+Details: [`deployments/fuji.json`](deployments/fuji.json)
 
 ## Deploy (Fuji)
 

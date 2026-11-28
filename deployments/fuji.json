@@ -1,0 +1,10 @@
+{
+  "chainId": 43113,
+  "network": "avalanche-fuji",
+  "contractName": "TaxiLedger",
+  "address": "0x73C798659bc7E6a1742bD2caCAb70072651f4596",
+  "admin": "0xeDCF68481377B5a416633A90716EFf014F27cD55",
+  "associationNameHash": "0x7d73e26ea50261b3a9da46528a568ea6294a3464ca798782bbe4fc8ad528202e",
+  "explorer": "https://testnet.snowtrace.io/address/0x73C798659bc7E6a1742bD2caCAb70072651f4596",
+  "deployedAt": "2026-11-28"
+}

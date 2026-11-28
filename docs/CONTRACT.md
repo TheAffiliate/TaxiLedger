@@ -5,6 +5,17 @@
 - **Avalanche C-Chain Fuji** — chain id `43113`
 - Explorer: [Snowtrace Fuji](https://testnet.snowtrace.io/)
 
+## Deployed instance (Fuji)
+
+| Field | Value |
+|-------|--------|
+| Contract | `0x73C798659bc7E6a1742bD2caCAb70072651f4596` |
+| Admin | `0xeDCF68481377B5a416633A90716EFf014F27cD55` |
+| Association name (off-chain) | Gauteng Demo Taxi Association |
+| Name hash | `0x7d73e26ea50261b3a9da46528a568ea6294a3464ca798782bbe4fc8ad528202e` |
+
+Machine-readable copy: [`deployments/fuji.json`](../deployments/fuji.json)
+
 ## Deployment model
 
 One `TaxiLedger` contract **per association**. Constructor args:
