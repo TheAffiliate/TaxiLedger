@@ -18,6 +18,12 @@ import {
 import { lookupMemberCode, mapContributionRow, memberRefFromCode, noteToHash, zarStringToCents } from '../../js/encoding.js';
 import { loadCodeToRefCache, saveCodeToRefEntry } from '../../js/member-cache.js';
 import { explainWriteError } from '../../js/tx-errors.js';
+import {
+  getEthereumProvider,
+  isAssociationAdminAddress,
+  requestWalletAccounts,
+  switchToFujiNetwork,
+} from '../../js/wallet.js';
 
 const WRITE_GAS = 450000n;
 
@@ -64,42 +70,76 @@ export class LedgerService {
   }
 
   async connectWallet() {
-    if (typeof window === 'undefined' || !window.ethereum) {
+    const provider = getEthereumProvider();
+    if (!provider) {
       throw new Error('No browser wallet found. Open this site in a normal browser tab with MetaMask or Core Wallet enabled.');
     }
-    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+
+    let accounts;
+    try {
+      accounts = await requestWalletAccounts(provider);
+    } catch (err) {
+      if (err?.code === 4001 || err?.message?.includes('rejected')) {
+        throw new Error('Connection was rejected in the wallet.');
+      }
+      throw new Error(err?.message || 'Could not connect to the browser wallet.');
+    }
+
     if (!accounts?.length) {
       throw new Error('Wallet connection was not authorized.');
     }
-    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
-    const chainId = parseInt(chainHex, 16);
-    if (chainId !== FUJI_CHAIN.chainId) {
+
+    const selected = accounts[0];
+    const read = getReadOnlyContract();
+    let isAdmin = isAssociationAdminAddress(selected);
+    if (read) {
       try {
-        await window.ethereum.request({
-          method: 'wallet_switchEthereumChain',
-          params: [{ chainId: FUJI_CHAIN.chainIdHex }],
-        });
-      } catch (err) {
-        if (err?.code === 4902) {
-          await window.ethereum.request({
-            method: 'wallet_addEthereumChain',
-            params: [
-              {
-                chainId: FUJI_CHAIN.chainIdHex,
-                chainName: FUJI_CHAIN.chainName,
-                rpcUrls: [FUJI_CHAIN.rpcUrl],
-                nativeCurrency: FUJI_CHAIN.nativeCurrency,
-                blockExplorerUrls: [FUJI_CHAIN.explorerBaseUrl],
-              },
-            ],
-          });
-        } else {
-          throw err;
-        }
+        isAdmin = isAdmin || Boolean(await read.isAdmin(selected));
+      } catch {
+        // keep config-based check
       }
     }
-    this.walletAddress = accounts[0];
+    if (!isAdmin) {
+      throw new Error(
+        `Account ${selected} is not the association admin. In MetaMask, switch to ${ASSOCIATION_CONFIG.adminAddress}, then click Connect Wallet again.`
+      );
+    }
+
+    try {
+      await switchToFujiNetwork(provider);
+    } catch (err) {
+      throw new Error(
+        (err?.message || 'Could not switch to Avalanche Fuji.') +
+          ' Approve Fuji C-Chain (43113) in your wallet, then connect again.'
+      );
+    }
+
+    this.walletAddress = selected;
+    this.attachWalletListeners(provider);
     return this.walletAddress;
+  }
+
+  attachWalletListeners(provider = getEthereumProvider()) {
+    if (!provider || this._walletListenersAttached || typeof provider.on !== 'function') return;
+    this._walletListenersAttached = true;
+
+    provider.on('accountsChanged', (accounts) => {
+      if (!accounts?.length) {
+        this.disconnectWallet();
+        return;
+      }
+      if (!isAssociationAdminAddress(accounts[0])) {
+        this.disconnectWallet();
+        return;
+      }
+      this.walletAddress = accounts[0];
+    });
+
+    provider.on('chainChanged', () => {
+      if (this.walletAddress) {
+        this.disconnectWallet();
+      }
+    });
   }
 
   disconnectWallet() {
@@ -196,13 +236,21 @@ export class LedgerService {
   }
 
   async ensureWriteReady() {
-    await this.connectWallet();
-    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+    if (!this.walletAddress) {
+      throw new Error('Connect the association admin wallet first (Connect Wallet in the header), then submit again.');
+    }
+
+    const injected = getEthereumProvider();
+    if (!injected) {
+      throw new Error('Browser wallet not available. Reload the page with MetaMask or Core Wallet enabled.');
+    }
+
+    const chainHex = await injected.request({ method: 'eth_chainId' });
     const chainId = parseInt(chainHex, 16);
     if (chainId !== FUJI_CHAIN.chainId) {
       throw new Error('Switch MetaMask to Avalanche Fuji C-Chain (43113) before submitting.');
     }
-    const provider = new BrowserProvider(window.ethereum);
+    const provider = new BrowserProvider(injected);
     const signer = await provider.getSigner();
     const addr = await signer.getAddress();
     this.walletAddress = addr;

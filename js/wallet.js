@@ -67,7 +67,7 @@ export function isAssociationAdminAddress(address) {
   return address.toLowerCase() === ASSOCIATION_CONFIG.adminAddress.toLowerCase();
 }
 
-async function requestWalletAccounts(provider) {
+export async function requestWalletAccounts(provider) {
   try {
     await provider.request({
       method: 'wallet_requestPermissions',

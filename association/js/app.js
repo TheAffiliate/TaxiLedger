@@ -168,7 +168,10 @@ import {
   }
   function sign(label, run) {
   var walletOk = LIVE ? ledgerService.isConnected() : connected;
-  if (!walletOk) { toast('err', 'Wallet not connected', 'Connect the admin wallet to sign ' + label + '.'); return; }
+  if (!walletOk) {
+    toast('err', 'Wallet not connected', 'Click Connect Wallet in the header, approve the admin account in MetaMask, then try again (' + label + ').');
+    return;
+  }
   var pending = toast('', 'Waiting for wallet signature…', label);
   if (LIVE) {
     Promise.resolve().then(function () { return run(); }).then(function (tx) {
