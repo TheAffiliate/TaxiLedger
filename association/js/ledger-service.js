@@ -8,7 +8,12 @@ import {
   FUJI_CHAIN,
   TAXI_LEDGER_ABI,
 } from '../../js/config.js';
-import { isLiveContractConfigured, getReadOnlyContract } from '../../js/chain-read.js';
+import {
+  isLiveContractConfigured,
+  getReadOnlyContract,
+  loadRegisteredMembers,
+  parseMemberStruct,
+} from '../../js/chain-read.js';
 import { lookupMemberCode, mapContributionRow, memberRefFromCode, noteToHash, zarStringToCents } from '../../js/encoding.js';
 
 export const TYPE_INDEX = Object.fromEntries(CONTRIBUTION_TYPES.map((t, i) => [t, i]));
@@ -111,19 +116,31 @@ export class LedgerService {
 
   async refreshFromChain() {
     const contract = getReadOnlyContract();
+    if (!contract) {
+    this.members = [];
+    this.ledger = [];
+    return { members: this.members, ledger: this.ledger };
+  }
     const codeCache = { ...Object.fromEntries(Object.entries(this.codeToRef).map(([k, v]) => [v, k])) };
 
-    // Members from known codes + on-chain member() lookup
-    const memberList = [];
+    const knownRefs = Object.values(this.codeToRef);
+    const memberList = await loadRegisteredMembers(contract, knownRefs);
+
+    for (const m of memberList) {
+      codeCache[m.memberRef] = m.code;
+      if (!this.codeToRef[m.code]) this.codeToRef[m.code] = m.memberRef;
+    }
+
     for (const [code, ref] of Object.entries(this.codeToRef)) {
+      if (memberList.some((m) => m.memberRef === ref)) continue;
       try {
-        const m = await contract.members(ref);
-        if (m.exists) {
+        const parsed = parseMemberStruct(await contract.members(ref));
+        if (parsed.exists) {
           memberList.push({
             code,
-            wallet: m.wallet,
-            active: Boolean(m.active),
-            at: Number(m.registeredAt),
+            wallet: parsed.wallet,
+            active: parsed.active,
+            at: parsed.registeredAt,
             memberRef: ref,
           });
           codeCache[ref] = code;
@@ -132,6 +149,7 @@ export class LedgerService {
         // skip
       }
     }
+
     this.members = memberList.sort((a, b) => a.code.localeCompare(b.code));
 
     const count = Number(await contract.nextContributionId()) - 1;

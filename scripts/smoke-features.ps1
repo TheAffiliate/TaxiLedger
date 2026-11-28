@@ -16,6 +16,10 @@ foreach ($p in $required) {
 $makeJs = Get-Content 'js/make-contribution.js' -Raw
 $pendingJs = Get-Content 'js/pending-requests.js' -Raw
 $assocJs = Get-Content 'association/js/app.js' -Raw
+$chainJs = Get-Content 'js/chain-read.js' -Raw
+
+if ($chainJs -notmatch 'loadRegisteredMembers') { throw 'chain-read must load members from events' }
+if ($chainJs -notmatch 'parseMemberStruct') { throw 'chain-read must normalize member tuples' }
 
 if ($makeJs -notmatch 'addPendingRequest') { throw 'make-contribution.js must queue pending requests' }
 if ($makeJs -notmatch 'sendAvaxToAssociation') { throw 'make-contribution.js must support AVAX payment' }

@@ -279,7 +279,12 @@ import {
   function memberStatus(m) { return m.active ? '<span class="status s-ok">' + ic('check') + 'Active</span>' : '<span class="status s-mute">' + ic('pause') + 'Deactivated</span>'; }
 
   function vMembers() {
-    return pageHead('Members', 'Drivers are stored as opaque reference codes. No names, ID numbers or phone numbers go on the chain.') +
+    var loadHint = LIVE && !members.length
+      ? '<div class="alert info" style="margin-bottom:16px">' + ic('info') + '<span>No members loaded yet. Connect your admin wallet on Fuji and click Refresh, or register the first member below.</span></div>'
+      : '';
+    return pageHead('Members', 'Drivers are stored as opaque reference codes. No names, ID numbers or phone numbers go on the chain.',
+      LIVE ? '<button type="button" class="btn btn-sec" data-act="refresh-chain">' + ic('list') + 'Refresh from chain</button>' : '') +
+      loadHint +
       '<div class="split"><section class="panel"><div class="panel-head"><div><h2 class="panel-title">Registered members</h2><p class="panel-sub">' + members.length + ' on this ledger</p></div></div>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>Reference</th><th>Wallet</th><th>Registered</th><th>Status</th><th class="r">Active total</th><th></th></tr></thead><tbody>' +
       members.map(function (m) { return '<tr><td class="mono"><b>' + m.code + '</b></td><td class="mono">' + (m.wallet ? shortAddr(m.wallet) : '<span class="s-mute">Not linked</span>') + '</td><td class="num">' + when(m.at, true) + '</td><td>' + memberStatus(m) + '</td><td class="r num">' + zar(memberTotal(m.code)) + '</td><td class="r">' + (m.active ? '<button type="button" class="btn btn-sec btn-sm" data-act="deactivate" data-code="' + m.code + '">Deactivate</button>' : '') + '</td></tr>'; }).join('') +
@@ -440,7 +445,18 @@ import {
     if (t.id === 'wallet-btn' || t.dataset.act === 'toggle-wallet') {
       if (LIVE) {
         if (ledgerService.isConnected()) { ledgerService.disconnectWallet(); }
-        else { ledgerService.connectWallet().then(function () { renderWallet(); if (/contract-info/.test(location.hash)) route(); }).catch(function (e) { toast('err', 'Wallet', (e && e.message) || String(e)); }); return; }
+        else {
+          ledgerService.connectWallet().then(function () {
+            return ledgerService.refreshFromChain().catch(function (err) {
+              toast('err', 'Could not refresh ledger', (err && err.message) || String(err));
+            });
+          }).then(function () {
+            syncFromService();
+            renderWallet();
+            route();
+          }).catch(function (e) { toast('err', 'Wallet', (e && e.message) || String(e)); });
+          return;
+        }
       } else connected = !connected;
       renderWallet();
       if (/contract-info/.test(location.hash)) route();
@@ -467,6 +483,16 @@ import {
     if (act === 'dismiss-request') {
       removePendingRequest(t.dataset.id);
       route();
+      return;
+    }
+    if (act === 'refresh-chain' && LIVE) {
+      ledgerService.refreshFromChain().then(function () {
+        syncFromService();
+        toast('ok', 'Ledger refreshed', 'Members and contributions reloaded from Fuji.');
+        route();
+      }).catch(function (e) {
+        toast('err', 'Refresh failed', (e && e.message) || String(e));
+      });
       return;
     }
     if (act === 'deactivate') {
