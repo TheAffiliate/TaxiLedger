@@ -11,6 +11,7 @@ import {
 import {
   isLiveContractConfigured,
   getReadOnlyContract,
+  assertMemberReadyForContribution,
   loadRegisteredMembers,
   parseMemberStruct,
 } from '../../js/chain-read.js';
@@ -234,7 +235,7 @@ export class LedgerService {
   }
 
   async registerMemberOnChain(code, wallet) {
-    const { contract } = await this.ensureWriteReady();
+    const { contract, addr } = await this.ensureWriteReady();
     const ref = memberRefFromCode(code);
     const walletAddr = normalizeOptionalWallet(wallet);
 
@@ -245,7 +246,7 @@ export class LedgerService {
     }
 
     try {
-      await contract.registerMember.staticCall(ref, walletAddr);
+      await read.registerMember.staticCall(ref, walletAddr, { from: addr });
     } catch (err) {
       throw new Error(
         explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress })
@@ -273,13 +274,24 @@ export class LedgerService {
   }
 
   async recordContributionOnChain(code, cents, typeName, note) {
-    const { contract } = await this.ensureWriteReady();
+    const { contract, addr } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
     const typeIdx = TYPE_INDEX[typeName] ?? 0;
     const noteHash = noteToHash(note);
-    await contract.recordContribution.staticCall(ref, BigInt(cents), typeIdx, noteHash);
-    const tx = await contract.recordContribution(ref, BigInt(cents), typeIdx, noteHash, { gasLimit: WRITE_GAS });
-    const receipt = await tx.wait();
+    await assertMemberReadyForContribution(ref, code);
+    const read = getReadOnlyContract();
+    try {
+      await read.recordContribution.staticCall(ref, BigInt(cents), typeIdx, noteHash, { from: addr });
+    } catch (err) {
+      throw new Error(explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress }));
+    }
+    let receipt;
+    try {
+      const tx = await contract.recordContribution(ref, BigInt(cents), typeIdx, noteHash, { gasLimit: WRITE_GAS });
+      receipt = await tx.wait();
+    } catch (err) {
+      throw new Error(explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress }));
+    }
     try {
       await this.refreshFromChain({ deepScan: false });
     } catch {}
@@ -287,9 +299,14 @@ export class LedgerService {
   }
 
   async reverseOnChain(id, reasonCode, note) {
-    const { contract } = await this.ensureWriteReady();
+    const { contract, addr } = await this.ensureWriteReady();
     const noteHash = noteToHash(note);
-    await contract.reverseContribution.staticCall(Number(id), Number(reasonCode), noteHash);
+    const read = getReadOnlyContract();
+    try {
+      await read.reverseContribution.staticCall(Number(id), Number(reasonCode), noteHash, { from: addr });
+    } catch (err) {
+      throw new Error(explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress }));
+    }
     const tx = await contract.reverseContribution(Number(id), Number(reasonCode), noteHash, { gasLimit: WRITE_GAS });
     const receipt = await tx.wait();
     try {
@@ -299,11 +316,17 @@ export class LedgerService {
   }
 
   async correctOnChain(code, cents, typeName, reversesId, note) {
-    const { contract } = await this.ensureWriteReady();
+    const { contract, addr } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
     const typeIdx = TYPE_INDEX[typeName] ?? 0;
     const noteHash = noteToHash(note);
-    await contract.recordCorrection.staticCall(ref, BigInt(cents), typeIdx, noteHash, Number(reversesId));
+    await assertMemberReadyForContribution(ref, code);
+    const read = getReadOnlyContract();
+    try {
+      await read.recordCorrection.staticCall(ref, BigInt(cents), typeIdx, noteHash, Number(reversesId), { from: addr });
+    } catch (err) {
+      throw new Error(explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress }));
+    }
     const tx = await contract.recordCorrection(ref, BigInt(cents), typeIdx, noteHash, Number(reversesId), {
       gasLimit: WRITE_GAS,
     });
@@ -315,9 +338,14 @@ export class LedgerService {
   }
 
   async deactivateOnChain(code) {
-    const { contract } = await this.ensureWriteReady();
+    const { contract, addr } = await this.ensureWriteReady();
     const ref = this.refForCode(code);
-    await contract.deactivateMember.staticCall(ref);
+    const read = getReadOnlyContract();
+    try {
+      await read.deactivateMember.staticCall(ref, { from: addr });
+    } catch (err) {
+      throw new Error(explainWriteError(err, { adminAddress: ASSOCIATION_CONFIG.adminAddress }));
+    }
     const tx = await contract.deactivateMember(ref, { gasLimit: WRITE_GAS });
     const receipt = await tx.wait();
     try {

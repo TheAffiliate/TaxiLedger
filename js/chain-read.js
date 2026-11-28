@@ -36,6 +36,22 @@ export function getReadOnlyContract() {
 }
 
 /** Normalize ethers Result / tuple from members(bytes32). */
+export async function assertMemberReadyForContribution(memberRef, memberCode = 'This member') {
+  const contract = getReadOnlyContract();
+  if (!contract || !memberRef) {
+    throw new Error('Live contract is not configured.');
+  }
+  const parsed = parseMemberStruct(await contract.members(memberRef));
+  if (!parsed.exists) {
+    throw new Error(
+      `${memberCode} is not registered on Fuji yet. Open Association dashboard → Members, register the driver code, then record the contribution.`
+    );
+  }
+  if (!parsed.active) {
+    throw new Error(`${memberCode} is deactivated on-chain and cannot receive new contribution entries.`);
+  }
+}
+
 export function parseMemberStruct(raw) {
   if (!raw) {
     return { memberRef: null, wallet: null, registeredAt: 0, active: false, exists: false };

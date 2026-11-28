@@ -1,6 +1,6 @@
 /* Driver — submit association contribution (AVAX payment + record request for admin) */
 
-import { BrowserProvider, parseEther } from 'ethers';
+import { BrowserProvider, formatEther, parseEther } from 'ethers';
 import { ASSOCIATION_CONFIG, CONTRIBUTION_TYPES } from './config.js';
 import {
   escapeHtml,
@@ -20,6 +20,7 @@ import {
   switchToFujiNetwork,
 } from './wallet.js';
 import { addPendingRequest, setRecordDraft } from './pending-requests.js';
+import { explainWriteError } from './tx-errors.js';
 
 const DEMO_AVTX_PER_ZAR = 0.00001; // illustrative Fuji demo rate only
 
@@ -41,12 +42,32 @@ function suggestAvaxFromZar(cents) {
 }
 
 async function sendAvaxToAssociation(signer, valueWei) {
-  const tx = await signer.sendTransaction({
-    to: ASSOCIATION_CONFIG.adminAddress,
-    value: valueWei,
-  });
-  const receipt = await tx.wait();
-  return receipt.hash;
+  const from = await signer.getAddress();
+  const balance = await signer.provider.getBalance(from);
+  const gasPrice = (await signer.provider.getFeeData()).gasPrice ?? 25_000_000_000n;
+  const gasReserve = 21_000n * gasPrice * 2n;
+
+  if (balance < valueWei) {
+    throw new Error(
+      `Not enough AVAX on Fuji (balance ~${formatEther(balance)} AVAX, payment ${formatEther(valueWei)} AVAX). Get test AVAX from https://faucet.avax.network/ or leave the AVAX field empty to only queue the request.`
+    );
+  }
+  if (balance < valueWei + gasReserve) {
+    throw new Error(
+      'Not enough AVAX to cover this payment plus gas. Lower the AVAX amount, fund your wallet from https://faucet.avax.network/, or leave AVAX empty to queue without an on-chain payment.'
+    );
+  }
+
+  try {
+    const tx = await signer.sendTransaction({
+      to: ASSOCIATION_CONFIG.adminAddress,
+      value: valueWei,
+    });
+    const receipt = await tx.wait();
+    return receipt.hash;
+  } catch (err) {
+    throw new Error(explainWriteError(err));
+  }
 }
 
 async function renderPage() {
@@ -203,7 +224,7 @@ async function renderPage() {
       } catch (err) {
         feedback.hidden = false;
         feedback.className = 'panel-subtitle text-danger';
-        feedback.textContent = err?.shortMessage || err?.message || 'AVAX transfer was not completed.';
+        feedback.textContent = explainWriteError(err) || err?.message || 'AVAX transfer was not completed.';
         return;
       }
     } else if (!live || wallet.mode === 'demo') {
