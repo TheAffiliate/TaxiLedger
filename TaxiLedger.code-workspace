@@ -1,0 +1,15 @@
+{
+	"folders": [
+		{
+			"name": "TaxiLedger",
+			"path": "."
+		},
+		{
+			"name": "association",
+			"path": "../taxiledger-association/association"
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "association"
+	}
+}
