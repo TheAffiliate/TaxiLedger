@@ -57,6 +57,18 @@ Details: [`deployments/fuji.json`](deployments/fuji.json)
 forge script script/Deploy.s.sol:Deploy --rpc-url fuji --broadcast
 ```
 
+## Frontend (Driver Portal + Admin)
+
+| Path | Role |
+|------|------|
+| [`html/admin.html`](html/admin.html) | Register members, record / reverse / correct (admin wallet) |
+| [`html/index.html`](html/index.html) | Member dashboard (live or demo) |
+| [`html/transparency.html`](html/transparency.html) | Public association stats from chain |
+
+Live demo steps: [`docs/DEMO.md`](docs/DEMO.md)
+
+Serve locally: `python -m http.server 8080` → open `http://localhost:8080/html/admin.html`
+
 ## Hackathon track coverage
 
 - Register association → constructor + admin
