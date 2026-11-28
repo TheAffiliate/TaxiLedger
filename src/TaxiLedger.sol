@@ -6,9 +6,8 @@ pragma solidity ^0.8.24;
 /// @dev Records what an administrator logs; does not custody or settle funds. Append-only with
 ///      explicit reversal and correction — originals are never deleted.
 contract TaxiLedger {
-    // -------------------------------------------------------------------------
+    
     // Types
-    // -------------------------------------------------------------------------
 
     enum ContributionType {
         Monthly,
@@ -22,6 +21,8 @@ contract TaxiLedger {
         Reversed
     }
 
+    // Demo
+    
     enum RecordKind {
         Contribution,
         Reversal,
