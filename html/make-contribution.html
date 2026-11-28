@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Make Contribution · TaxiLedger</title>
+    <meta name="description" content="Submit a ZAR contribution request and optional AVAX payment to the association treasurer on Avalanche Fuji." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/contributions.css" />
+    <link rel="stylesheet" href="../css/responsive.css" />
+  </head>
+  <body data-page="make-contribution">
+    <div class="app-shell">
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+      <aside id="app-sidebar" class="sidebar" aria-label="Driver portal navigation">
+        <div class="sidebar-top">
+          <div class="brand-block">
+            <a href="./index.html" class="brand-wordmark">TAXI<span class="brand-gold">LEDGER</span></a>
+            <button type="button" id="sidebar-close-btn" class="sidebar-close-btn" aria-label="Close navigation menu">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="taxi-checker-strip" aria-hidden="true"></div>
+
+          <div class="sidebar-nav-wrap">
+            <div class="nav-section-label">Driver Portal</div>
+            <nav class="sidebar-nav">
+              <a href="./index.html" class="nav-link" data-nav="dashboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                <span>Dashboard</span>
+              </a>
+              <a href="./make-contribution.html" class="nav-link" data-nav="make-contribution">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                <span>Make Contribution</span>
+              </a>
+              <a href="./contributions.html" class="nav-link" data-nav="contributions">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                <span>Contributions</span>
+              </a>
+              <a href="./contribution-details.html?id=5" class="nav-link" data-nav="details">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Transaction Details</span>
+              </a>
+              <a href="./profile.html" class="nav-link" data-nav="profile">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Driver Profile</span>
+              </a>
+              <a href="./transparency.html" class="nav-link" data-nav="transparency">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Public Ledger</span>
+              </a>
+              <a href="../association/html/index.html" class="nav-link" data-nav="admin">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>
+                <span>Association Admin</span>
+              </a>
+            </nav>
+          </div>
+        </div>
+
+        <div class="sidebar-footer">
+          <div id="sidebar-assoc-name" class="sidebar-assoc-name">Gauteng Demo Taxi Association</div>
+          <div id="sidebar-assoc-meta" class="sidebar-assoc-meta">Avalanche Fuji C-Chain (43113)</div>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <div class="topbar-wrap">
+          <header class="topbar">
+            <div class="topbar-left">
+              <button type="button" id="menu-toggle-btn" class="menu-toggle-btn" aria-label="Open navigation menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+              </button>
+              <a href="./index.html" class="topbar-mobile-brand">TAXI<span class="brand-gold">LEDGER</span></a>
+              <div class="breadcrumb">
+                <span>Driver Portal</span>
+                <span aria-hidden="true">/</span>
+                <span class="breadcrumb-current">Make Contribution</span>
+              </div>
+            </div>
+
+            <div class="topbar-actions">
+              <span class="topbar-role-label">DRIVER</span>
+              <button type="button" id="wallet-connect-btn" class="btn btn-gold">Connect Wallet</button>
+            </div>
+          </header>
+          <div class="taxi-checker-strip" aria-hidden="true"></div>
+          <div id="mode-strip" class="mode-strip">DEMO MODE · sample data, nothing is on a blockchain</div>
+        </div>
+
+        <main class="page-content">
+          <div id="chain-guard-banner" class="alert-banner alert-banner-warning" hidden>
+            <div class="alert-banner-content">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span id="chain-guard-current">Wrong network selected. Please switch to Avalanche Fuji C-Chain (43113).</span>
+            </div>
+            <button type="button" id="switch-fuji-btn" class="btn btn-secondary">Switch to Fuji</button>
+          </div>
+
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Make Contribution</h1>
+              <p class="page-subtitle">Pay the association treasurer on Fuji (optional) and queue a ZAR ledger request for the administrator.</p>
+            </div>
+          </div>
+
+          <div id="make-contribution-root"></div>
+        </main>
+
+        <footer class="page-footer">
+          <span>On-chain ledger rows are still recorded only by the association administrator after verifying payment.</span>
+          <a href="https://testnet.snowtrace.io" target="_blank" rel="noopener noreferrer" class="text-link">Avalanche Fuji Explorer</a>
+        </footer>
+      </div>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "ethers": "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm"
+        }
+      }
+    </script>
+    <script type="module" src="../js/make-contribution.js"></script>
+  </body>
+</html>

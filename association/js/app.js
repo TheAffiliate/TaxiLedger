@@ -2,6 +2,12 @@
 import { EXPLORER, ADMIN, NAME_HASH, TYPES, REASONS, ASSOCIATION_CONFIG } from './config.js';
 import { ledgerService } from './ledger-service.js';
 import { noteToHash } from '../../js/encoding.js';
+import {
+  listPendingRequests,
+  removePendingRequest,
+  setRecordDraft,
+  consumeRecordDraft,
+} from '../../js/pending-requests.js';
 
   var LIVE = ledgerService.isLive();
 
@@ -191,6 +197,55 @@ import { noteToHash } from '../../js/encoding.js';
 
   function pageHead(t, s, right) { return '<div class="page-head"><div><h1 class="title">' + t + '</h1><p class="sub">' + s + '</p></div>' + (right || '') + '</div>'; }
 
+  function pendingRequestsPanel() {
+    var pending = listPendingRequests().filter(function (r) { return r.status === 'pending'; });
+    if (!pending.length) return '';
+    return '<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Driver contribution requests</h2><p class="panel-sub">Queued from the driver portal. Record on the ledger, then reverse or correct mistakes from the contribution detail view.</p></div></div><div class="table-wrap"><table class="tbl" style="min-width:720px"><thead><tr><th>When</th><th>Member</th><th>Type</th><th class="r">ZAR</th><th>Note</th><th></th></tr></thead><tbody>' +
+      pending.map(function (r) {
+        return '<tr><td class="num">' + when(r.createdAt || Math.floor(Date.now() / 1000), true) + '</td><td class="mono"><b>' + esc(r.memberCode) + '</b></td><td>' + esc(r.type) + '</td><td class="r num">' + zar(r.amountCents) + '</td><td>' + esc(r.note || '') + '</td><td class="r" style="white-space:nowrap"><button type="button" class="btn btn-gold btn-sm" data-act="fulfill-request" data-id="' + esc(r.id) + '">Record</button> <button type="button" class="btn btn-sec btn-sm" data-act="dismiss-request" data-id="' + esc(r.id) + '">Dismiss</button></td></tr>';
+      }).join('') +
+      '</tbody></table></div></section>';
+  }
+
+  function applyRecordFormDraft() {
+    var draft = consumeRecordDraft();
+    if (!draft) return;
+    var memberSel = document.getElementById('r-member');
+    if (memberSel && draft.code) {
+      var found = false;
+      for (var i = 0; i < memberSel.options.length; i++) {
+        if (memberSel.options[i].value === draft.code) {
+          memberSel.selectedIndex = i;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        var opt = document.createElement('option');
+        opt.value = draft.code;
+        opt.textContent = draft.code;
+        memberSel.appendChild(opt);
+        memberSel.value = draft.code;
+      }
+    }
+    if (draft.type) {
+      var typeEl = document.getElementById('r-type');
+      if (typeEl) typeEl.value = draft.type;
+    }
+    if (draft.amountZar) {
+      var amtEl = document.getElementById('r-amount');
+      if (amtEl) amtEl.value = draft.amountZar;
+    }
+    if (draft.note) {
+      var noteEl = document.getElementById('r-note');
+      var hashEl = document.getElementById('r-hash');
+      if (noteEl) noteEl.value = draft.note;
+      if (hashEl) hashEl.value = LIVE ? noteToHash(draft.note) : '0x' + hex('note' + draft.note, 64);
+    }
+    var form = document.getElementById('record-form');
+    if (form && draft.requestId) form.dataset.requestId = draft.requestId;
+  }
+
   function vDashboard() {
     var s = stats();
     var maxCat = Math.max.apply(null, TYPES.map(function (t) { return s.byType[t].cents; }).concat([1]));
@@ -198,6 +253,7 @@ import { noteToHash } from '../../js/encoding.js';
     var recent = ledger.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 6);
     return pageHead('Association Dashboard', 'Everything the administrator has logged for Gauteng Demo Taxi Association, as it stands on the ledger.',
       '<a class="btn btn-gold" href="#record">' + ic('plus') + 'Record contribution</a>') +
+      pendingRequestsPanel() +
       '<section class="hero" aria-label="Association summary"><div class="hero-top"><div><div class="hero-label">Total active recorded</div><div class="hero-amt">' + zar(s.total) + '</div></div>' +
       '<div class="hero-meta"><div class="code">GAUTENG DEMO</div><div class="small">Admin ' + shortAddr(ADMIN) + '</div></div></div>' +
       '<div class="subtiles"><div class="subtile"><span class="v">' + s.activeMembers + '</span><span class="l">Active members</span></div>' +
@@ -347,6 +403,7 @@ import { noteToHash } from '../../js/encoding.js';
     renderNav(key);
     closeNav();
     window.scrollTo(0, 0);
+    if (key === 'record') applyRecordFormDraft();
   }
   function renderNav(key) {
     document.getElementById('nav').innerHTML = NAV.map(function (n) {
@@ -391,6 +448,27 @@ import { noteToHash } from '../../js/encoding.js';
     }
     if (t.dataset.seg) { filter.type = t.dataset.seg; return route(); }
     var act = t.dataset.act;
+    if (act === 'fulfill-request') {
+      var reqId = t.dataset.id;
+      var req = listPendingRequests().filter(function (x) { return x.id === reqId; })[0];
+      if (req) {
+        var zarAmt = (req.amountCents / 100).toFixed(2);
+        setRecordDraft({
+          code: req.memberCode,
+          amountZar: zarAmt,
+          type: req.type,
+          note: req.note,
+          requestId: req.id,
+        });
+        location.hash = '#record';
+      }
+      return;
+    }
+    if (act === 'dismiss-request') {
+      removePendingRequest(t.dataset.id);
+      route();
+      return;
+    }
     if (act === 'deactivate') {
       var code = t.dataset.code;
       sign('deactivate ' + code, function () {
@@ -441,14 +519,17 @@ import { noteToHash } from '../../js/encoding.js';
       if (c === null) return showErr('r-amount-err', 'Enter an amount above R 0.00 with at most two decimals.');
       var code2 = document.getElementById('r-member').value, type = document.getElementById('r-type').value, note = document.getElementById('r-note').value.trim() || type + ' contribution';
       sign('record ' + zar(c) + ' for ' + code2, function () {
+        var pendingId = f.dataset.requestId;
         if (LIVE) {
           return ledgerService.recordContributionOnChain(code2, c, type, note).then(function (tx) {
             syncFromService();
+            if (pendingId) removePendingRequest(pendingId);
             var last = ledger.length ? ledger[ledger.length - 1] : null;
             if (last) location.hash = '#contribution-' + last.id;
             return tx;
           });
         }
+        if (pendingId) removePendingRequest(pendingId);
         var row = addRow({ code: code2, cents: c, type: type, ts: nowTs(), note: note, status: 'Active', kind: 'Contribution' });
         location.hash = '#contribution-' + row.id;
         return row.tx;

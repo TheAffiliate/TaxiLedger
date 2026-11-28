@@ -870,6 +870,23 @@ select:focus-visible {
   flex-wrap: wrap;
 }
 
+.field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field-block .field-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field-block .field-hint {
+  font-size: 0.8125rem;
+  color: var(--text-muted, #8b9cb0);
+}
+
 .admin-form {
   display: grid;
   gap: 12px;

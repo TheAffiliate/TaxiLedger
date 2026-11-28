@@ -33,6 +33,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
                 <span>Dashboard</span>
               </a>
+              <a href="./make-contribution.html" class="nav-link" data-nav="make-contribution">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                <span>Make Contribution</span>
+              </a>
               <a href="./contributions.html" class="nav-link" data-nav="contributions">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
                 <span>Contributions</span>
@@ -101,7 +105,10 @@
               <h1 class="page-title">Driver Dashboard</h1>
               <p class="page-subtitle">On-chain record of contributions logged by your association administrator.</p>
             </div>
-            <a href="./contribution-details.html?id=5" class="btn btn-secondary">Inspect Reversal Audit Chain</a>
+            <div class="page-header-actions" style="display:flex;flex-wrap:wrap;gap:10px">
+              <a href="./make-contribution.html" class="btn btn-gold">Make Contribution</a>
+              <a href="./contribution-details.html?id=5" class="btn btn-secondary">Inspect Reversal Audit Chain</a>
+            </div>
           </div>
 
           <div id="dashboard-root"></div>
