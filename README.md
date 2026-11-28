@@ -59,15 +59,31 @@ forge script script/Deploy.s.sol:Deploy --rpc-url fuji --broadcast
 
 ## Frontend (Driver Portal + Admin)
 
+### GitHub Pages (live demo)
+
+Pushes to `main` deploy the static portals via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+| URL | Role |
+|-----|------|
+| https://theaffiliate.github.io/TaxiLedger/ | Redirects to portal hub |
+| https://theaffiliate.github.io/TaxiLedger/portal/ | Driver + association entry |
+| https://theaffiliate.github.io/TaxiLedger/html/index.html | Driver dashboard |
+| https://theaffiliate.github.io/TaxiLedger/association/html/index.html | Association admin |
+
+First deploy: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+### Local paths
+
 | Path | Role |
 |------|------|
-| [`html/admin.html`](html/admin.html) | Register members, record / reverse / correct (admin wallet) |
+| [`portal/index.html`](portal/index.html) | Unified portal hub |
+| [`association/html/index.html`](association/html/index.html) | Register, record, reverse, correct (admin wallet) |
 | [`html/index.html`](html/index.html) | Member dashboard (live or demo) |
 | [`html/transparency.html`](html/transparency.html) | Public association stats from chain |
 
 Live demo steps: [`docs/DEMO.md`](docs/DEMO.md)
 
-Serve locally: `python -m http.server 8080` → open `http://localhost:8080/html/admin.html`
+Serve locally: `python -m http.server 8080` → open `http://localhost:8080/portal/`
 
 ## Hackathon track coverage
 
