@@ -25,7 +25,9 @@ export const ASSOCIATION_CONFIG = {
   /** Maps driver codes to on-chain memberRef (ethers.id / keccak256(bytes(code))) */
   /** Optional: set after deploy to speed up MemberRegistered log scan */
   deploymentFromBlock: 0,
-  logScanBlocksBack: 20000,
+  logScanBlocksBack: 8000,
+  maxLogChunks: 35,
+  readRpcUrl: 'https://avalanche-fuji-c-chain-rpc.publicnode.com',
   knownMemberCodes: {
     'JHB-001': '0x709e524fd03c4f2e160957d0757209f2a9af5bcf9c8a9b0af25e8fa3580d03db',
     'JHB-002': '0x03409cf0097aaf03f7ac63c471a249d2a104c6883b4e1eda379e9abffdd13bad',

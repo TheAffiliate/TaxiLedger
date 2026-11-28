@@ -1,28 +1,38 @@
 /* TaxiLedger — shared on-chain read helpers */
 
-import { BrowserProvider, Contract, JsonRpcProvider } from 'ethers';
+import { Contract, JsonRpcProvider } from 'ethers';
 import { ASSOCIATION_CONFIG, FUJI_CHAIN } from './config.js';
 import { TAXI_LEDGER_ABI } from './abi.js';
 import { lookupMemberCode, mapContributionRow } from './encoding.js';
 
 const LOG_CHUNK = 99;
-const DEFAULT_SCAN_BLOCKS = 15000;
+const DEFAULT_MAX_LOG_CHUNKS = 35;
+
+const READ_RPC_URLS = [
+  'https://avalanche-fuji-c-chain-rpc.publicnode.com',
+  'https://rpc.ankr.com/avalanche_fuji',
+  FUJI_CHAIN.rpcUrl,
+];
+
+let cachedReadProvider = null;
 
 export function isLiveContractConfigured() {
   return Boolean(ASSOCIATION_CONFIG.contractAddress && ASSOCIATION_CONFIG.contractAddress.startsWith('0x'));
 }
 
+/**
+ * Always use a public HTTP RPC for reads — never MetaMask (wallet RPC rejects heavy eth_getLogs).
+ */
 export function getReadProvider() {
-  if (typeof window !== 'undefined' && window.ethereum) {
-    return new BrowserProvider(window.ethereum);
-  }
-  return new JsonRpcProvider(FUJI_CHAIN.rpcUrl);
+  if (cachedReadProvider) return cachedReadProvider;
+  const url = ASSOCIATION_CONFIG.readRpcUrl || READ_RPC_URLS[0];
+  cachedReadProvider = new JsonRpcProvider(url, FUJI_CHAIN.chainId);
+  return cachedReadProvider;
 }
 
 export function getReadOnlyContract() {
   if (!isLiveContractConfigured()) return null;
-  const provider = getReadProvider();
-  return new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, provider);
+  return new Contract(ASSOCIATION_CONFIG.contractAddress, TAXI_LEDGER_ABI, getReadProvider());
 }
 
 /** Normalize ethers Result / tuple from members(bytes32). */
@@ -39,20 +49,24 @@ export function parseMemberStruct(raw) {
 }
 
 /**
- * Discover member refs via MemberRegistered logs (Fuji RPC caps eth_getLogs range).
+ * Discover member refs via MemberRegistered logs (public RPC only; capped chunks).
  */
-export async function discoverMemberRefs(contract) {
+export async function discoverMemberRefs(contract, options = {}) {
   const provider = contract.runner?.provider;
   if (!provider) return [];
 
+  const maxChunks = Number(options.maxChunks ?? ASSOCIATION_CONFIG.maxLogChunks ?? DEFAULT_MAX_LOG_CHUNKS);
   const latest = Number(await provider.getBlockNumber());
   const fromConfigured = Number(ASSOCIATION_CONFIG.deploymentFromBlock ?? 0);
-  const scanBack = Number(ASSOCIATION_CONFIG.logScanBlocksBack ?? DEFAULT_SCAN_BLOCKS);
-  const start = fromConfigured > 0 ? fromConfigured : Math.max(0, latest - scanBack);
+  const scanBack = Number(ASSOCIATION_CONFIG.logScanBlocksBack ?? 8000);
+  const earliest = fromConfigured > 0 ? fromConfigured : Math.max(0, latest - scanBack);
 
   const refs = new Set();
-  for (let from = start; from <= latest; from += LOG_CHUNK) {
-    const to = Math.min(from + LOG_CHUNK - 1, latest);
+  let to = latest;
+  let chunks = 0;
+
+  while (to >= earliest && chunks < maxChunks) {
+    const from = Math.max(earliest, to - LOG_CHUNK + 1);
     try {
       const events = await contract.queryFilter(contract.filters.MemberRegistered(), from, to);
       for (const ev of events) {
@@ -60,17 +74,23 @@ export async function discoverMemberRefs(contract) {
         if (ref) refs.add(ref);
       }
     } catch {
-      // skip chunk (RPC limit or transient error)
+      break;
     }
+    to = from - 1;
+    chunks += 1;
   }
   return [...refs];
 }
 
-export async function loadRegisteredMembers(contract, extraRefs = []) {
-  const discovered = await discoverMemberRefs(contract);
-  const refs = new Set(discovered);
+export async function loadRegisteredMembers(contract, extraRefs = [], options = {}) {
+  const refs = new Set();
   for (const ref of extraRefs) {
     if (ref) refs.add(ref);
+  }
+
+  if (options.deepScan) {
+    const discovered = await discoverMemberRefs(contract, options);
+    for (const ref of discovered) refs.add(ref);
   }
 
   const members = [];

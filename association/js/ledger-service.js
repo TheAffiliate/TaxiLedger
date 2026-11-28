@@ -15,6 +15,7 @@ import {
   parseMemberStruct,
 } from '../../js/chain-read.js';
 import { lookupMemberCode, mapContributionRow, memberRefFromCode, noteToHash, zarStringToCents } from '../../js/encoding.js';
+import { loadCodeToRefCache, saveCodeToRefEntry } from '../../js/member-cache.js';
 
 export const TYPE_INDEX = Object.fromEntries(CONTRIBUTION_TYPES.map((t, i) => [t, i]));
 
@@ -104,7 +105,10 @@ export class LedgerService {
   }
 
   seedCodeMap() {
-    this.codeToRef = { ...(ASSOCIATION_CONFIG.knownMemberCodes || {}) };
+    this.codeToRef = {
+      ...(ASSOCIATION_CONFIG.knownMemberCodes || {}),
+      ...loadCodeToRefCache(),
+    };
     for (const d of DEMO_DRIVERS) {
       this.codeToRef[d.code] = d.memberRef;
     }
@@ -114,17 +118,19 @@ export class LedgerService {
     return this.codeToRef[code] || memberRefFromCode(code);
   }
 
-  async refreshFromChain() {
+  async refreshFromChain(options = {}) {
     const contract = getReadOnlyContract();
     if (!contract) {
-    this.members = [];
-    this.ledger = [];
-    return { members: this.members, ledger: this.ledger };
-  }
+      this.members = [];
+      this.ledger = [];
+      return { members: this.members, ledger: this.ledger };
+    }
     const codeCache = { ...Object.fromEntries(Object.entries(this.codeToRef).map(([k, v]) => [v, k])) };
 
     const knownRefs = Object.values(this.codeToRef);
-    const memberList = await loadRegisteredMembers(contract, knownRefs);
+    const memberList = await loadRegisteredMembers(contract, knownRefs, {
+      deepScan: Boolean(options.deepScan),
+    });
 
     for (const m of memberList) {
       codeCache[m.memberRef] = m.code;
@@ -187,6 +193,7 @@ export class LedgerService {
     const tx = await contract.registerMember(ref, wallet || '0x0000000000000000000000000000000000000000');
     const receipt = await tx.wait();
     this.codeToRef[code] = ref;
+    saveCodeToRefEntry(code, ref);
     await this.refreshFromChain();
     return receipt.hash;
   }

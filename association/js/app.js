@@ -280,10 +280,10 @@ import {
 
   function vMembers() {
     var loadHint = LIVE && !members.length
-      ? '<div class="alert info" style="margin-bottom:16px">' + ic('info') + '<span>No members loaded yet. Connect your admin wallet on Fuji and click Refresh, or register the first member below.</span></div>'
+      ? '<div class="alert info" style="margin-bottom:16px">' + ic('info') + '<span>No members loaded yet. Click <strong>Scan chain for members</strong> (uses public Fuji RPC, not your wallet), or register below.</span></div>'
       : '';
     return pageHead('Members', 'Drivers are stored as opaque reference codes. No names, ID numbers or phone numbers go on the chain.',
-      LIVE ? '<button type="button" class="btn btn-sec" data-act="refresh-chain">' + ic('list') + 'Refresh from chain</button>' : '') +
+      LIVE ? '<button type="button" class="btn btn-sec" data-act="refresh-chain">' + ic('list') + 'Reload ledger</button> <button type="button" class="btn btn-ghost btn-sec" data-act="deep-scan-members">' + ic('users') + 'Scan chain for members</button>' : '') +
       loadHint +
       '<div class="split"><section class="panel"><div class="panel-head"><div><h2 class="panel-title">Registered members</h2><p class="panel-sub">' + members.length + ' on this ledger</p></div></div>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>Reference</th><th>Wallet</th><th>Registered</th><th>Status</th><th class="r">Active total</th><th></th></tr></thead><tbody>' +
@@ -447,7 +447,7 @@ import {
         if (ledgerService.isConnected()) { ledgerService.disconnectWallet(); }
         else {
           ledgerService.connectWallet().then(function () {
-            return ledgerService.refreshFromChain().catch(function (err) {
+            return ledgerService.refreshFromChain({ deepScan: false }).catch(function (err) {
               toast('err', 'Could not refresh ledger', (err && err.message) || String(err));
             });
           }).then(function () {
@@ -486,12 +486,25 @@ import {
       return;
     }
     if (act === 'refresh-chain' && LIVE) {
-      ledgerService.refreshFromChain().then(function () {
+      ledgerService.refreshFromChain({ deepScan: false }).then(function () {
         syncFromService();
-        toast('ok', 'Ledger refreshed', 'Members and contributions reloaded from Fuji.');
+        toast('ok', 'Ledger refreshed', 'Contributions and cached members reloaded.');
         route();
       }).catch(function (e) {
         toast('err', 'Refresh failed', (e && e.message) || String(e));
+      });
+      return;
+    }
+    if (act === 'deep-scan-members' && LIVE) {
+      var pending = toast('', 'Scanning Fuji logs…', 'Searching MemberRegistered events (public RPC).');
+      ledgerService.refreshFromChain({ deepScan: true }).then(function () {
+        pending.remove();
+        syncFromService();
+        toast('ok', 'Member scan complete', members.length + ' member(s) on chain.');
+        route();
+      }).catch(function (e) {
+        pending.remove();
+        toast('err', 'Scan failed', (e && e.message) || String(e));
       });
       return;
     }
