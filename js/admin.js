@@ -57,7 +57,7 @@ async function refreshAdminView() {
         <button type="button" class="btn btn-gold" id="admin-connect-btn">Connect Admin Wallet</button>
       </div>`;
     el('admin-connect-btn')?.addEventListener('click', async () => {
-      await connectInjectedWallet();
+      await connectInjectedWallet({ role: 'admin' });
       await refreshAdminView();
     });
     return;

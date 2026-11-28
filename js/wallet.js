@@ -1,15 +1,15 @@
 /* TaxiLedger Driver Portal — Wallet Connection & Fuji Chain Guard */
 
-import { FUJI_CHAIN, DEMO_DRIVERS } from './config.js';
+import { ASSOCIATION_CONFIG, FUJI_CHAIN, DEMO_DRIVERS } from './config.js';
 
 const STORAGE_KEY = 'taxiledger_driver_session_v1';
 
 const defaultState = {
-  mode: 'demo', // 'demo' | 'injected' | 'disconnected'
-  connectedAddress: DEMO_DRIVERS[0].wallet,
-  selectedDemoCode: DEMO_DRIVERS[0].code,
-  chainId: FUJI_CHAIN.chainId,
-  providerLabel: 'Demo Driver Wallet',
+  mode: 'disconnected', // 'demo' | 'injected' | 'disconnected'
+  connectedAddress: null,
+  selectedDemoCode: null,
+  chainId: null,
+  providerLabel: null,
 };
 
 let listenersAttached = false;
@@ -62,6 +62,26 @@ export function hasInjectedWallet() {
   return Boolean(getEthereumProvider());
 }
 
+export function isAssociationAdminAddress(address) {
+  if (!address) return false;
+  return address.toLowerCase() === ASSOCIATION_CONFIG.adminAddress.toLowerCase();
+}
+
+async function requestWalletAccounts(provider) {
+  try {
+    await provider.request({
+      method: 'wallet_requestPermissions',
+      params: [{ eth_accounts: {} }],
+    });
+  } catch (err) {
+    if (err?.code === 4001) {
+      throw new Error('Connection was rejected in the wallet.');
+    }
+    // Some wallets do not implement wallet_requestPermissions — fall back below.
+  }
+  return provider.request({ method: 'eth_requestAccounts' });
+}
+
 export function detectWalletLabel(provider = getEthereumProvider()) {
   if (!provider) return 'Browser Wallet';
   if (provider.isAvalanche || provider.isCoreWallet) return 'Core Wallet';
@@ -108,7 +128,11 @@ export async function switchToFujiNetwork(provider = getEthereumProvider()) {
   }
 }
 
-export async function connectInjectedWallet() {
+/**
+ * @param {{ role?: 'driver' | 'admin' }} [options]
+ */
+export async function connectInjectedWallet(options = {}) {
+  const role = options.role === 'admin' ? 'admin' : 'driver';
   const provider = getEthereumProvider();
   if (!provider) {
     throw new Error('No browser wallet detected. Install MetaMask or Core Wallet, or pick a Demo Driver Profile below.');
@@ -116,7 +140,7 @@ export async function connectInjectedWallet() {
 
   let accounts;
   try {
-    accounts = await provider.request({ method: 'eth_requestAccounts' });
+    accounts = await requestWalletAccounts(provider);
   } catch (err) {
     if (err?.code === 4001) {
       throw new Error('Connection was rejected in the wallet.');
@@ -126,6 +150,12 @@ export async function connectInjectedWallet() {
 
   if (!accounts || accounts.length === 0) {
     throw new Error('No wallet account was authorized.');
+  }
+
+  if (role === 'driver' && isAssociationAdminAddress(accounts[0])) {
+    throw new Error(
+      'MetaMask is on the association admin account. On this driver portal, open MetaMask, switch to your driver member account, then use Connect Browser Wallet again. Association admin tasks belong in the Association dashboard.'
+    );
   }
 
   try {
@@ -222,6 +252,10 @@ export async function hydrateInjectedSession() {
     const accounts = await provider.request({ method: 'eth_accounts' });
     const chainHex = await provider.request({ method: 'eth_chainId' });
     if (accounts && accounts.length > 0) {
+      if (isAssociationAdminAddress(accounts[0])) {
+        disconnectWallet();
+        return getWalletState();
+      }
       const updated = {
         ...current,
         connectedAddress: accounts[0],

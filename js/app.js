@@ -210,7 +210,7 @@ function ensureWalletModal() {
           <button type="button" class="wallet-option-btn" id="connect-injected-btn" ${hasInjectedWallet() ? '' : 'disabled'}>
             <span>
               <span class="wallet-option-title">${hasInjectedWallet() ? 'Connect Browser Wallet' : 'Browser Wallet Not Detected'}</span>
-              <span class="wallet-option-desc">Connect MetaMask or Core Wallet on Fuji C-Chain (43113)</span>
+              <span class="wallet-option-desc">Opens your wallet to pick or approve an account on Fuji (43113). Do not use the association admin account here.</span>
             </span>
             <span class="text-link">Connect</span>
           </button>
@@ -284,9 +284,18 @@ export function openWalletModal() {
   const statusEl = document.getElementById('wallet-modal-status');
   const disconnectBtn = document.getElementById('wallet-disconnect-btn');
   const errEl = document.getElementById('wallet-modal-error');
+  const connectInjected = document.getElementById('connect-injected-btn');
   const state = getWalletState();
 
   errEl.hidden = true;
+
+  if (connectInjected) {
+    connectInjected.disabled = !hasInjectedWallet();
+    const title = connectInjected.querySelector('.wallet-option-title');
+    if (title) {
+      title.textContent = hasInjectedWallet() ? 'Connect Browser Wallet' : 'Browser Wallet Not Detected';
+    }
+  }
 
   if (state.connectedAddress) {
     statusEl.textContent = `${state.providerLabel || 'Wallet'}: ${shortenAddress(state.connectedAddress)}`;
